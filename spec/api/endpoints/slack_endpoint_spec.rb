@@ -63,6 +63,43 @@ describe Api::Endpoints::SlackEndpoint do
     end
   end
 
+  context 'with an unknown team' do
+    it 'responds quietly to slash commands' do
+      expect(NewRelic::Agent).not_to receive(:notice_error)
+      post '/api/slack/command',
+           command: '/arena',
+           text: 'channels',
+           channel_id: 'C1',
+           channel_name: 'channel',
+           user_id: 'U1',
+           team_id: 'unknown',
+           token: ''
+      expect(last_response.status).to eq 201
+      expect(JSON.parse(last_response.body)).to eq(
+        'channel' => 'C1',
+        'text' => "I can't find your team, please reinstall the app.",
+        'user' => 'U1'
+      )
+    end
+
+    it 'responds quietly to interactive slack buttons' do
+      post '/api/slack/action', payload: {
+        actions: [{ name: 'arena_id', value: nil }],
+        channel: { id: 'C1', name: 'arena' },
+        user: { id: 'U1' },
+        team: { id: 'unknown' },
+        token: '',
+        callback_id: 'connect'
+      }.to_json
+      expect(last_response.status).to eq 201
+      expect(JSON.parse(last_response.body)).to eq(
+        'channel' => 'C1',
+        'text' => "I can't find your team, please reinstall the app.",
+        'user' => 'U1'
+      )
+    end
+  end
+
   context 'not in channel' do
     let(:team) { Fabricate(:team) }
     let(:user) { Fabricate(:user, team: team) }
